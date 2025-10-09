@@ -11,72 +11,65 @@ from ..game.game_state import GameState, Player
 from ..game.card import CardCombination, CardType
 
 
-class FirstPlayStrategy(BaseStrategy):
+class RandomFirstPlay(BaseStrategy):
     """首次出牌策略类"""
+
+    name = "随机出牌"
     
-    def __init__(self):
-        """初始化首次出牌策略"""
-        super().__init__()
-        self.name = "FirstPlayStrategy"
-    
-    def select_best_play(
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
         if not playable_combinations:
             return None
         return self.random_select_play(playable_combinations)
-
-
-class RandomFirstPlayStrategy(BaseStrategy):
-    """首次出牌策略类"""
-    
-    def __init__(self):
-        """初始化首次出牌策略"""
-        super().__init__()
-        self.name = "RandomFirstPlay"
-    
-    def select_best_play(
-        self, 
-        game_state: GameState, 
-        playable_combinations: List[CardCombination]
-    ) -> Optional[CardCombination]:
-        if not playable_combinations:
-            return None
-        
-        return self.random_select_play(playable_combinations)
-
 
 # 从单牌里面的最小开始出
-class Always3FirstPlayStrategy(FirstPlayStrategy):
-    def __init__(self):
-        super().__init__()
-        self.name = "Always3FirstPlay"
+class SmallFirstPlay(BaseStrategy):
+
+    name = "SmallFirstPlay"
     
-    def select_best_play(
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
-        if not playable_combinations:
-            return None
-
-        for combination in playable_combinations:
-            if combination.card_type == CardType.SINGLE and combination.rank_value == 3:
-                return combination
         
-        return self.random_select_play(playable_combinations)
+        return self.get_max_score_combination(playable_combinations)
 
-
-class MoreCardFirstPlayStrategy(FirstPlayStrategy):
-    def __init__(self):
-        super().__init__()
-        self.name = "MoreCardFirstPlay"
     
-    def select_best_play(
+    # 牌型越小 分数越高
+    def get_combination_score(self, combination: CardCombination) -> int:
+        type_score_map = {
+            CardType.BOMB_4: 1,
+            CardType.BOMB: 2,
+            CardType.STRAIGHT_5: 6,
+            CardType.STRAIGHT_4: 7,
+            CardType.STRAIGHT: 8,
+            CardType.PAIR: 9,
+            CardType.SINGLE: 10,
+        }
+
+        card_value = combination.rank_value 
+        if combination.rank_value == 2:
+            card_value = 1
+        else:
+            card_value = 100 - card_value
+
+        return type_score_map[combination.card_type] * 100 + card_value
+
+
+class MoreCardFirstPlayStrategy(BaseStrategy):
+
+    name = "MoreCardFirstPlay"
+    
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
         if not playable_combinations:
@@ -91,14 +84,14 @@ class MoreCardFirstPlayStrategy(FirstPlayStrategy):
 
         return best_combination
 
-class BiggestCardFirstPlayStrategy(FirstPlayStrategy):
-    def __init__(self):
-        super().__init__()
-        self.name = "BiggestCardFirstPlay"
+class BiggestCardFirstPlayStrategy(BaseStrategy):
+
+    name = "BiggestCardFirstPlay"
     
-    def select_best_play(
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
         if not playable_combinations:

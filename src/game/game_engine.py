@@ -80,6 +80,26 @@ class GameEngine:
         
         if self.on_turn_start:
             self.on_turn_start(current_player, self.game_state)
+
+        # 先检查是否需要强制抽牌（已转了一圈没人能接）
+        if self.rules.should_force_draw(self.game_state):
+            print(f"需要强制抽牌")
+            forced_player = self.rules.get_forced_draw_player(self.game_state)
+            if forced_player and self.game_state.deck:
+                card = self.game_state.draw_card(forced_player)
+                if card:
+                    print(f"{forced_player.name} 补牌 {card} now: {forced_player.hand}")
+                else:
+                    print(f"{forced_player.name} 补牌失败 {forced_player.hand}")
+                # 重置最后出牌
+                self.game_state.last_play = None
+                self.game_state.round_number += 1
+            else:
+                print(f"无法强制抽牌")
+                if not self.game_state.deck:
+                    print(f"牌堆已空，无法强制抽牌")
+                    self._end_game(None)
+                    return None
         
         # 检查玩家是否可以出牌
         playable_combinations = self.analyzer.find_playable_combinations(
@@ -110,18 +130,6 @@ class GameEngine:
             # 无法出牌，跳过
             self.game_state.pass_turn(current_player)
         
-        # 检查是否需要强制抽牌（一圈没人能接）
-        if self.rules.should_force_draw(self.game_state):
-            forced_player = self.rules.get_forced_draw_player(self.game_state)
-            if forced_player and self.game_state.deck:
-                card = self.game_state.draw_card(forced_player)
-                if card:
-                    print(f"{forced_player.name} 补牌 {card} now: {forced_player.hand}")
-                else:
-                    print(f"{forced_player.name} 补牌失败 {forced_player.hand}")
-                # 重置最后出牌
-                self.game_state.last_play = None
-                self.game_state.round_number += 1
         
         # 增加轮数计数器
         self.game_state.action_turn += 1
@@ -142,6 +150,7 @@ class GameEngine:
         if strategy:
             res = strategy.select_best_play(
                 self.game_state, 
+                current_player,
                 combinations
             )
             print(f"使用策略 {strategy.get_strategy_name()} 选择出牌: {combinations} 结果: {res}")

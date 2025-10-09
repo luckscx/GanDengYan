@@ -152,12 +152,17 @@ class GameRules:
         
         # 找到最后出牌的玩家
         for history in reversed(game_state.history):
-            if (history.action == PlayerAction.PLAY_CARDS and 
-                history.card_combination == game_state.last_play):
+            if (history.action == PlayerAction.PLAY_CARDS):
+
                 last_play_player = game_state.get_player_by_id(history.player_id)
+
+                if history.card_combination != game_state.last_play:
+                    print(f"ERROR: history.card_combination != game_state.last_play, history: {history}, game_state: {game_state}")
+                    break
                 break
         
         if last_play_player is None:
+            print(f"ERROR: last_play_player is None, game_state: {game_state}")
             return False
         
         # 检查是否已经转了一圈回到最后出牌的玩家

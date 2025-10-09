@@ -9,18 +9,15 @@ from .base import BaseStrategy
 from ..game.game_state import GameState, Player
 from ..game.card import CardCombination, CardType
 
-
 class FollowPlayStrategy(BaseStrategy):
     """接牌策略类"""
-    
-    def __init__(self):
-        """初始化接牌策略"""
-        super().__init__()
-        self.name = "FollowPlayStrategy"
 
-    def select_best_play(
+    name = "BasicFollowPlay"
+
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
         if not playable_combinations:
@@ -32,20 +29,30 @@ class FollowPlayStrategy(BaseStrategy):
                 return combination
         
         return playable_combinations[0]
+
+
+class RandomFollow(FollowPlayStrategy):
+
+    name = "RandomFollow"
+    
+    def _inner_select(
+        self, 
+        game_state: GameState, 
+        player: Player,
+        playable_combinations: List[CardCombination]
+    ) -> Optional[CardCombination]:
+
+        return self.random_select_play(playable_combinations)
     
 
 class Always2First(BaseStrategy):
+
+    name = "Always2First"
     
-    def __init__(self):
-        """初始化接牌策略"""
-        super().__init__()
-        self.name = "Always2First"
-    
-    # 有2就先出2
-    
-    def select_best_play(
+    def _inner_select(
         self, 
         game_state: GameState, 
+        player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
         if not playable_combinations:

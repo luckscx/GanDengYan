@@ -38,7 +38,7 @@ def main():
     for i in range(player_cnt):
         player_name = f"玩家{i+1}"
         player = engine.add_player(player_name)
-        engine.set_player_strategies(player, MoreCardFirstPlayStrategy(), Always2First())
+        engine.set_player_strategies(player, SmallFirstPlay(), Always2First())
     
     print(f"添加了 {player_cnt} 个玩家")
     

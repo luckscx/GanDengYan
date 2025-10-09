@@ -11,9 +11,10 @@ from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
 
-from game.game_engine import GameEngine
-from game.game_state import GameState, Player
-from strategy.base import BaseStrategy
+from ..game.game_engine import GameEngine
+from ..game.game_state import GameState, Player
+from ..strategy.first_play import * 
+from ..strategy.follow_play import *
 
 
 @dataclass
@@ -22,11 +23,14 @@ class GameResult:
     game_id: int
     winner: Optional[Player]
     winner_is_dealer: bool
+    total_action_turns: int
     remaining_cards: int
     total_rounds: int
     game_duration: float
     players_card_counts: List[int] = field(default_factory=list)
     dealer_id: int = -1
+    winner_first_play_strategy: Optional[str] = None
+    winner_follow_play_strategy: Optional[str] = None
 
 
 @dataclass
@@ -41,7 +45,10 @@ class SimulationStats:
     total_rounds_distribution: Dict[int, int] = field(default_factory=dict)
     game_duration_stats: Dict[str, float] = field(default_factory=dict)
     winner_name_distribution: Dict[str, int] = field(default_factory=dict)
+    winner_first_play_strategy_distribution: Dict[str, int] = field(default_factory=dict)
+    winner_follow_play_strategy_distribution: Dict[str, int] = field(default_factory=dict)
     average_remaining_cards: float = 0.0
+    average_turn_number: float = 0.0
     dealer_win_rate: float = 0.0
     non_dealer_win_rate: float = 0.0
     theoretical_win_rate: float = 0.0  # 理论平均胜率 (100% / 玩家数量)
@@ -76,10 +83,15 @@ def _run_single_game_worker(args):
     engine = GameEngine()
     
     # 添加玩家
+    first_play_strategy_list = [RandomFirstPlay(), SmallFirstPlay(), MoreCardFirstPlayStrategy(), BiggestCardFirstPlayStrategy()]
+    follow_play_strategy_list = [RandomFollow(), Always2First()]
     players = []
     for i in range(num_players):
         player = engine.add_player(f"P_{i + 1}")
         players.append(player)
+        choose_first_play_strategy = random.choice(first_play_strategy_list)
+        choose_follow_play_strategy = random.choice(follow_play_strategy_list)
+        player.set_strategies(choose_first_play_strategy, choose_follow_play_strategy)
     
     # 运行游戏（静默模式）
     import sys
@@ -100,15 +112,27 @@ def _run_single_game_worker(args):
     winner_is_dealer = winner.is_dealer if winner else False
     dealer_id = next((p.player_id for p in players if p.is_dealer), -1)
     
+    # 获取获胜玩家的策略信息
+    winner_first_play_strategy = None
+    winner_follow_play_strategy = None
+    if winner:
+        if winner.first_play_strategy:
+            winner_first_play_strategy = winner.first_play_strategy.get_strategy_name()
+        if winner.follow_play_strategy:
+            winner_follow_play_strategy = winner.follow_play_strategy.get_strategy_name()
+    
     result = GameResult(
         game_id=game_id,
         winner=winner,
         winner_is_dealer=winner_is_dealer,
         remaining_cards=len(game_state.deck),
         total_rounds=game_state.round_number,  
+        total_action_turns=game_state.action_turn,
         game_duration=game_duration,
         players_card_counts=[p.get_card_count() for p in players],
-        dealer_id=dealer_id
+        dealer_id=dealer_id,
+        winner_first_play_strategy=winner_first_play_strategy,
+        winner_follow_play_strategy=winner_follow_play_strategy
     )
     
     return result
@@ -125,7 +149,6 @@ class GameSimulator:
             num_players: 玩家数量，默认4人
         """
         self.num_players = num_players
-        self.strategy = RandomStrategy()
         self.results: List[GameResult] = []
         self.stats = SimulationStats()
     
@@ -169,15 +192,27 @@ class GameSimulator:
         winner_is_dealer = winner.is_dealer if winner else False
         dealer_id = next((p.player_id for p in players if p.is_dealer), -1)
         
+        # 获取获胜玩家的策略信息
+        winner_first_play_strategy = None
+        winner_follow_play_strategy = None
+        if winner:
+            if winner.first_play_strategy:
+                winner_first_play_strategy = winner.first_play_strategy.get_strategy_name()
+            if winner.follow_play_strategy:
+                winner_follow_play_strategy = winner.follow_play_strategy.get_strategy_name()
+        
         result = GameResult(
             game_id=game_id,
             winner=winner,
             winner_is_dealer=winner_is_dealer,
             remaining_cards=len(game_state.deck),
             total_rounds=game_state.round_number,  
+            total_action_turns=game_state.action_turn,
             game_duration=game_duration,
             players_card_counts=[p.get_card_count() for p in players],
-            dealer_id=dealer_id
+            dealer_id=dealer_id,
+            winner_first_play_strategy=winner_first_play_strategy,
+            winner_follow_play_strategy=winner_follow_play_strategy
         )
         
         return result
@@ -307,6 +342,15 @@ class GameSimulator:
             winner_name = result.winner.name
             self.stats.winner_name_distribution[winner_name] = \
                 self.stats.winner_name_distribution.get(winner_name, 0) + 1
+            
+            # 胜利者策略分布统计
+            if result.winner_first_play_strategy:
+                self.stats.winner_first_play_strategy_distribution[result.winner_first_play_strategy] = \
+                    self.stats.winner_first_play_strategy_distribution.get(result.winner_first_play_strategy, 0) + 1
+            
+            if result.winner_follow_play_strategy:
+                self.stats.winner_follow_play_strategy_distribution[result.winner_follow_play_strategy] = \
+                    self.stats.winner_follow_play_strategy_distribution.get(result.winner_follow_play_strategy, 0) + 1
         else:
             self.stats.no_winner_games += 1
         
@@ -319,6 +363,7 @@ class GameSimulator:
         rounds = result.total_rounds
         self.stats.total_rounds_distribution[rounds] = \
             self.stats.total_rounds_distribution.get(rounds, 0) + 1
+        
     
     def _calculate_final_stats(self) -> None:
         """计算最终统计数据"""
@@ -333,6 +378,9 @@ class GameSimulator:
             cards * count for cards, count in self.stats.remaining_cards_distribution.items()
         )
         self.stats.average_remaining_cards = total_remaining / self.stats.total_games
+
+        # 计算平均回合数
+        self.stats.average_turn_number = sum(r.total_action_turns for r in self.results) / self.stats.total_games
         
         # 计算胜率
         if self.stats.completed_games > 0:
@@ -391,6 +439,28 @@ class GameSimulator:
                 percentage = count / self.stats.completed_games * 100
                 print(f"  {winner_name}: {count}局 ({percentage:.2f}%)")
         
+        # 显示胜利者首次出牌策略分布
+        if self.stats.winner_first_play_strategy_distribution:
+            print(f"\n胜利者首次出牌策略分布:")
+            sorted_first_strategies = sorted(
+                self.stats.winner_first_play_strategy_distribution.items(),
+                key=lambda x: x[1], reverse=True
+            )
+            for strategy_name, count in sorted_first_strategies:
+                percentage = count / self.stats.completed_games * 100
+                print(f"  {strategy_name}: {count}局 ({percentage:.2f}%)")
+        
+        # 显示胜利者接牌策略分布
+        if self.stats.winner_follow_play_strategy_distribution:
+            print(f"\n胜利者接牌策略分布:")
+            sorted_follow_strategies = sorted(
+                self.stats.winner_follow_play_strategy_distribution.items(),
+                key=lambda x: x[1], reverse=True
+            )
+            for strategy_name, count in sorted_follow_strategies:
+                percentage = count / self.stats.completed_games * 100
+                print(f"  {strategy_name}: {count}局 ({percentage:.2f}%)")
+        
         print(f"\n剩余牌数统计:")
         print(f"平均剩余牌数: {self.stats.average_remaining_cards:.2f}")
         
@@ -431,7 +501,8 @@ class GameSimulator:
         with open(filename, 'w', newline='', encoding='utf-8') as csvfile:
             fieldnames = [
                 'game_id', 'winner_name', 'winner_is_dealer', 'dealer_id',
-                'remaining_cards', 'total_rounds', 'game_duration'
+                'remaining_cards', 'total_rounds', 'game_duration',
+                'winner_first_play_strategy', 'winner_follow_play_strategy'
             ]
 
             for i in range(self.num_players):
@@ -444,11 +515,14 @@ class GameSimulator:
                 row = {
                     'game_id': result.game_id,
                     'winner_name': result.winner.name if result.winner else 'None',
+                    'total_action_turns': result.total_action_turns,
                     'winner_is_dealer': result.winner_is_dealer,
                     'dealer_id': result.dealer_id,
                     'remaining_cards': result.remaining_cards,
                     'total_rounds': result.total_rounds,
                     'game_duration': result.game_duration,
+                    'winner_first_play_strategy': result.winner_first_play_strategy or 'None',
+                    'winner_follow_play_strategy': result.winner_follow_play_strategy or 'None',
                 }
                 
                 # 添加每个玩家的手牌数
