@@ -3,15 +3,9 @@
 """
 
 import csv
-import sys
 from pathlib import Path
 
-# 添加src目录到Python路径
-src_path = Path(__file__).parent / "src"
-sys.path.insert(0, str(src_path))
-
-from simulation.game_simulator import GameSimulator
-
+from src.simulation.game_simulator import GameSimulator
 
 def main():
     """主函数"""
@@ -20,17 +14,17 @@ def main():
     
 
     results = []
-    for player_cnt in range(2, 8):
+    for player_cnt in range(2, 9):
         print(f"创建仿真器，玩家数量: {player_cnt}")
 
         # 创建仿真器
         simulator = GameSimulator(num_players=player_cnt)
         
         # 运行1万次游戏仿真
-        num_games = 2000
+        num_games = 10000
         
         # 运行仿真
-        stats = simulator.run_simulation(num_games, show_progress=False)
+        stats = simulator.run_simulation(num_games, show_progress=False, use_multiprocessing=True, num_processes=16)
         
         print(f"玩家数量: {player_cnt} 庄家胜率 {stats.dealer_win_rate*100:.2f}% 理论平均胜率 {stats.theoretical_win_rate:.2f}% 庄家优势 {stats.dealer_advantage:+.2f}%")
             

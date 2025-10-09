@@ -10,6 +10,8 @@ from src.game.game_engine import GameEngine
 from src.game.turn_manager import TurnManager, TurnResult
 from src.game.win_condition import WinConditionChecker, GameResult
 from src.game.persistence import GamePersistence
+from src.strategy.first_play import *
+from src.strategy.follow_play import *
 
 
 def main():
@@ -35,7 +37,8 @@ def main():
     player_cnt = 2
     for i in range(player_cnt):
         player_name = f"玩家{i+1}"
-        engine.add_player(player_name)
+        player = engine.add_player(player_name)
+        engine.set_player_strategies(player, MoreCardFirstPlayStrategy(), Always2First())
     
     print(f"添加了 {player_cnt} 个玩家")
     

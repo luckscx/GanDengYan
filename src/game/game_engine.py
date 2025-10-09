@@ -33,6 +33,10 @@ class GameEngine:
         """添加玩家"""
         return self.game_state.add_player(name)
     
+    def set_player_strategies(self, player: Player, first_play_strategy: Any, follow_play_strategy: Any) -> None:
+        """为玩家设置出牌策略"""
+        player.set_strategies(first_play_strategy, follow_play_strategy)
+    
     def start_game(self) -> None:
         """开始游戏"""
         if len(self.game_state.players) < 2:
@@ -129,8 +133,22 @@ class GameEngine:
         if not combinations:
             return None
         
-        # 简单策略：优先选择最小的能压过的牌型
-        return min(combinations, key=lambda x: x.rank_value)
+        current_player = self.game_state.get_current_player()
+        is_first_play = self.game_state.last_play is None
+        
+        # 获取当前玩家的对应策略
+        strategy = current_player.get_strategy_for_play(is_first_play)
+        
+        if strategy:
+            res = strategy.select_best_play(
+                self.game_state, 
+                combinations
+            )
+            print(f"使用策略 {strategy.get_strategy_name()} 选择出牌: {combinations} 结果: {res}")
+            return res
+        else:
+            # 如果没有策略，使用简单策略：优先选择最小的能压过的牌型
+            return min(combinations, key=lambda x: x.rank_value)
     
     def _end_game(self, winner: Optional[Player]) -> None:
         """结束游戏"""

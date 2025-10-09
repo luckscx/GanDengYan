@@ -2,15 +2,9 @@
 游戏仿真主程序 - 运行1万次随机游戏并统计结果
 """
 
-import sys
-import os
 from pathlib import Path
 
-# 添加src目录到Python路径
-src_path = Path(__file__).parent / "src"
-sys.path.insert(0, str(src_path))
-
-from simulation.game_simulator import GameSimulator
+from src.simulation.game_simulator import GameSimulator
 
 
 def main():
@@ -25,10 +19,10 @@ def main():
     simulator = GameSimulator(num_players=player_cnt)
     
     # 运行1万次游戏仿真
-    num_games = 5000
+    num_games = 10000
     
     # 运行仿真
-    stats = simulator.run_simulation(num_games, show_progress=True)
+    stats = simulator.run_simulation(num_games, show_progress=True, use_multiprocessing=True, num_processes=8)
     
     # 打印统计结果
     simulator.print_statistics()

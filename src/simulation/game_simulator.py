@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import random
 import time
+import multiprocessing as mp
 from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
@@ -63,6 +64,56 @@ class RandomStrategy(BaseStrategy):
         return random.choice(playable_combinations)
 
 
+def _run_single_game_worker(args):
+    """
+    单局游戏工作函数 - 用于多进程并行处理
+    """
+    game_id, num_players = args
+    
+    start_time = time.time()
+    
+    # 创建游戏引擎
+    engine = GameEngine()
+    
+    # 添加玩家
+    players = []
+    for i in range(num_players):
+        player = engine.add_player(f"P_{i + 1}")
+        players.append(player)
+    
+    # 运行游戏（静默模式）
+    import sys
+    from io import StringIO
+    old_stdout = sys.stdout
+    sys.stdout = StringIO()
+    
+    try:
+        winner = engine.run_game()
+    finally:
+        sys.stdout = old_stdout
+    
+    end_time = time.time()
+    game_duration = end_time - start_time
+    
+    # 收集游戏结果
+    game_state = engine.game_state
+    winner_is_dealer = winner.is_dealer if winner else False
+    dealer_id = next((p.player_id for p in players if p.is_dealer), -1)
+    
+    result = GameResult(
+        game_id=game_id,
+        winner=winner,
+        winner_is_dealer=winner_is_dealer,
+        remaining_cards=len(game_state.deck),
+        total_rounds=game_state.round_number,  
+        game_duration=game_duration,
+        players_card_counts=[p.get_card_count() for p in players],
+        dealer_id=dealer_id
+    )
+    
+    return result
+
+
 class GameSimulator:
     """游戏仿真器"""
     
@@ -99,11 +150,7 @@ class GameSimulator:
             player = engine.add_player(f"P_{i + 1}")
             players.append(player)
         
-        # # 设置随机策略
-        # engine._select_best_play = self._random_select_play
-        
         # 运行游戏（静默模式）
-        # 临时禁用所有print输出
         import sys
         from io import StringIO
         old_stdout = sys.stdout
@@ -146,18 +193,28 @@ class GameSimulator:
         
         return random.choice(combinations)
     
-    def run_simulation(self, num_games: int, show_progress: bool = True) -> SimulationStats:
+    def run_simulation(self, num_games: int, show_progress: bool = True, 
+                      use_multiprocessing: bool = False, num_processes: Optional[int] = None) -> SimulationStats:
         """
         运行仿真
         
         Args:
             num_games: 游戏数量
             show_progress: 是否显示进度
+            use_multiprocessing: 是否使用多进程并行处理
+            num_processes: 进程数量，None表示使用CPU核心数
             
         Returns:
             统计数据
         """
-        print(f"开始运行 {num_games} 局游戏仿真...")
+        if use_multiprocessing:
+            return self._run_simulation_parallel(num_games, show_progress, num_processes)
+        else:
+            return self._run_simulation_sequential(num_games, show_progress)
+    
+    def _run_simulation_sequential(self, num_games: int, show_progress: bool = True) -> SimulationStats:
+        """顺序运行仿真"""
+        print(f"开始顺序运行 {num_games} 局游戏仿真...")
         start_time = time.time()
         
         self.results = []
@@ -182,8 +239,55 @@ class GameSimulator:
         # 计算最终统计
         self._calculate_final_stats()
         
-        print(f"仿真完成！总耗时: {total_duration:.2f}秒")
+        print(f"顺序仿真完成！总耗时: {total_duration:.2f}秒")
         print(f"平均每局游戏耗时: {total_duration/num_games:.4f}秒")
+        
+        return self.stats
+    
+    def _run_simulation_parallel(self, num_games: int, show_progress: bool = True, 
+                               num_processes: Optional[int] = None) -> SimulationStats:
+        """并行运行仿真"""
+        if num_processes is None:
+            num_processes = mp.cpu_count()
+        
+        print(f"开始并行运行 {num_games} 局游戏仿真...")
+        print(f"使用 {num_processes} 个进程")
+        start_time = time.time()
+        
+        self.results = []
+        self.stats = SimulationStats()
+        
+        # 准备任务参数
+        tasks = [(i + 1, self.num_players) for i in range(num_games)]
+        
+        # 使用进程池并行处理
+        with mp.Pool(processes=num_processes) as pool:
+            if show_progress:
+                # 使用imap_unordered显示进度
+                completed = 0
+                for result in pool.imap_unordered(_run_single_game_worker, tasks):
+                    self.results.append(result)
+                    self._update_stats(result)
+                    completed += 1
+                    
+                    if show_progress and completed % 1000 == 0:
+                        print(f"已完成 {completed} 局游戏...")
+            else:
+                # 不使用进度显示，直接收集结果
+                results = pool.map(_run_single_game_worker, tasks)
+                self.results.extend(results)
+                for result in results:
+                    self._update_stats(result)
+        
+        end_time = time.time()
+        total_duration = end_time - start_time
+        
+        # 计算最终统计
+        self._calculate_final_stats()
+        
+        print(f"并行仿真完成！总耗时: {total_duration:.2f}秒")
+        print(f"平均每局游戏耗时: {total_duration/num_games:.4f}秒")
+        print(f"加速比: {num_games / total_duration:.2f} 局/秒")
         
         return self.stats
     

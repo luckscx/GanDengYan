@@ -36,6 +36,8 @@ class Player:
     hand: List[Card] = field(default_factory=list)
     is_dealer: bool = False
     is_active: bool = True
+    first_play_strategy: Optional[Any] = None  # 首次出牌策略
+    follow_play_strategy: Optional[Any] = None  # 接牌策略
     
     def __post_init__(self):
         # 按牌面值排序手牌
@@ -60,6 +62,18 @@ class Player:
     def get_card_count(self) -> int:
         """获取手牌数量"""
         return len(self.hand)
+    
+    def set_strategies(self, first_play_strategy: Any, follow_play_strategy: Any) -> None:
+        """设置玩家的出牌策略"""
+        self.first_play_strategy = first_play_strategy
+        self.follow_play_strategy = follow_play_strategy
+    
+    def get_strategy_for_play(self, is_first_play: bool) -> Optional[Any]:
+        """根据是否为首次出牌获取对应策略"""
+        if is_first_play:
+            return self.first_play_strategy
+        else:
+            return self.follow_play_strategy
     
     def __str__(self) -> str:
         return f"Player {self.player_id} ({self.name}): {len(self.hand)}张牌"
