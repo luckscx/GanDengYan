@@ -22,14 +22,12 @@ class RandomFirstPlay(BaseStrategy):
         player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
-        if not playable_combinations:
-            return None
         return self.random_select_play(playable_combinations)
 
 # 从单牌里面的最小开始出
 class SmallFirstPlay(BaseStrategy):
 
-    name = "SmallFirstPlay"
+    name = "先出最小的单牌"
     
     def _inner_select(
         self, 
@@ -64,7 +62,7 @@ class SmallFirstPlay(BaseStrategy):
 
 class MoreCardFirstPlayStrategy(BaseStrategy):
 
-    name = "MoreCardFirstPlay"
+    name = "先出牌的数量最多的"
     
     def _inner_select(
         self, 
@@ -72,9 +70,7 @@ class MoreCardFirstPlayStrategy(BaseStrategy):
         player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
-        if not playable_combinations:
-            return None
-        
+
         max_cnt = 0
 
         for combination in playable_combinations:
@@ -86,7 +82,7 @@ class MoreCardFirstPlayStrategy(BaseStrategy):
 
 class BiggestCardFirstPlayStrategy(BaseStrategy):
 
-    name = "BiggestCardFirstPlay"
+    name = "先出最大的牌"
     
     def _inner_select(
         self, 
@@ -94,9 +90,6 @@ class BiggestCardFirstPlayStrategy(BaseStrategy):
         player: Player,
         playable_combinations: List[CardCombination]
     ) -> Optional[CardCombination]:
-        if not playable_combinations:
-            return None
-        
         # 按牌型优先级和大小排序
         playable_combinations.sort(key=lambda x: (self._get_type_priority(x.card_type), -x.rank_value))
         
@@ -114,3 +107,34 @@ class BiggestCardFirstPlayStrategy(BaseStrategy):
             CardType.SINGLE: 7,
         }
         return priority_map[card_type]
+
+class CustomFirstPlayStrategy(BaseStrategy):
+
+    name = "综合出牌规则"
+    
+    def _inner_select(
+        self, 
+        game_state: GameState, 
+        player: Player,
+        playable_combinations: List[CardCombination]
+    ) -> Optional[CardCombination]:
+
+        # 有顺子就先出顺子
+        for combination in playable_combinations:
+            if combination.card_type == CardType.STRAIGHT or combination.card_type == CardType.STRAIGHT_5 or combination.card_type == CardType.STRAIGHT_4:
+                return combination
+
+        # 有单3就先出单3
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value == 3:
+                return combination
+
+        # 有单牌就从大的出
+        single_cards = []
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE:
+                single_cards.append(combination)
+        if single_cards:
+            return max(single_cards, key=lambda x: x.rank_value)
+        
+        return self.random_select_play(playable_combinations)

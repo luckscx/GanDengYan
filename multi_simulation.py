@@ -42,11 +42,16 @@ def main():
         results.append(stats)
 
     # 将结果保存到csv文件
-    with open('simulation_results.csv', 'w') as f:
+    with open('simulation_results.csv', 'w', newline='') as f:
         writer = csv.writer(f)
-        writer.writerow(['player_cnt', 'dealer_win_rate', 'theoretical_win_rate', 'dealer_advantage', 'average_remaining_cards', 'completed_games', 'total_games'])
+        # 解决csv每行多一空行的问题：加newline=''参数到open
+        writer.writerow(['玩家人数', '庄家胜率', '理论平均胜率', '庄家优势', '平均剩余牌数', "平均回合数", '总游戏局数', "未完成游戏局数", "未完成率"])
         for result in results:
-            writer.writerow([result.player_cnt, result.dealer_win_rate, result.theoretical_win_rate, result.dealer_advantage, result.average_remaining_cards, result.completed_games, result.total_games])
+            no_winner_games = result.total_games - result.completed_games
+            no_winner_rate = no_winner_games/result.total_games*100
+            writer.writerow([result.player_cnt, result.dealer_win_rate, result.theoretical_win_rate, 
+            result.dealer_advantage, result.average_remaining_cards, result.average_turn_number, 
+            result.total_games, no_winner_games, no_winner_rate])
 
 if __name__ == "__main__":
     main()
