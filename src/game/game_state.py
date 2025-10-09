@@ -98,6 +98,7 @@ class GameState:
     last_play: Optional[CardCombination] = None
     phase: GamePhase = GamePhase.WAITING
     round_number: int = 0
+    action_turn: int = 0
     history: List[GameHistory] = field(default_factory=list)
     winner: Optional[Player] = None
     analyzer: CardAnalyzer = field(default_factory=CardAnalyzer)
@@ -121,8 +122,8 @@ class GameState:
     
     def start_game(self) -> None:
         """开始游戏"""
-        if len(self.players) < 2 or len(self.players) > 6:
-            raise ValueError("游戏需要2-6个玩家")
+        if len(self.players) < 2 or len(self.players) > 8:
+            raise ValueError("游戏需要2-8个玩家")
         
         # 随机选择庄家
         dealer_index = random.randint(0, len(self.players) - 1)
@@ -133,6 +134,7 @@ class GameState:
         self.deal_cards()
         self.phase = GamePhase.PLAYING
         self.round_number = 1
+        self.action_turn = 0
     
     def deal_cards(self) -> None:
         """发牌"""

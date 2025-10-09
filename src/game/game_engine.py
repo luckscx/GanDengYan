@@ -20,7 +20,7 @@ class GameEngine:
         self.analyzer = CardAnalyzer()
         self.rules = GameRules()
         self.is_running = False
-        self.max_rounds = 1000  # 防止无限循环
+        self.max_turn_limit = 500  # 防止无限循环
         
         # 回调函数
         self.on_game_start: Optional[Callable] = None
@@ -51,9 +51,9 @@ class GameEngine:
         if not self.is_running:
             self.start_game()
         
-        while self.is_running and self.game_state.round_number < self.max_rounds:
+        while self.is_running and self.game_state.action_turn < self.max_turn_limit:
             try:
-                winner = self._play_round()
+                winner = self._play_turn()
                 if winner:
                     self._end_game(winner)
                     return winner
@@ -64,14 +64,14 @@ class GameEngine:
                     print(f"游戏错误: {e}")
                 break
         
-        if self.game_state.round_number >= self.max_rounds:
-            print("游戏达到最大轮次限制，强制结束")
+        if self.game_state.action_turn >= self.max_turn_limit:
+            print("游戏达到最大回合限制，强制结束")
             self._end_game(None)
         
         return None
     
-    def _play_round(self) -> Optional[Player]:
-        """执行一轮游戏"""
+    def _play_turn(self) -> Optional[Player]:
+        """执行一轮回合操作"""
         current_player = self.game_state.get_current_player()
         
         if self.on_turn_start:
@@ -119,6 +119,9 @@ class GameEngine:
                 self.game_state.last_play = None
                 self.game_state.round_number += 1
         
+        # 增加轮数计数器
+        self.game_state.action_turn += 1
+        
         return None
     
     def _select_best_play(self, combinations: List[CardCombination]) -> Optional[CardCombination]:
@@ -148,7 +151,6 @@ class GameEngine:
         return {
             "is_running": self.is_running,
             "current_round": self.game_state.round_number,
-            "max_rounds": self.max_rounds,
             "game_state": self.game_state.get_game_summary()
         }
     

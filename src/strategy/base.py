@@ -7,9 +7,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import List, Optional, Dict, Any
 
-from ..game.game_state import GameState, Player
-from ..game.card import Card, CardCombination
-from ..game.card_analyzer import CardAnalyzer
+from game.game_state import GameState, Player
+from game.card import Card, CardCombination
+from game.card_analyzer import CardAnalyzer
 
 
 class BaseStrategy(ABC):

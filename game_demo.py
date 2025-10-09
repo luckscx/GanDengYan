@@ -32,7 +32,7 @@ def main():
     engine.on_error = on_error
     
     # 添加玩家
-    player_cnt = 3
+    player_cnt = 2
     for i in range(player_cnt):
         player_name = f"玩家{i+1}"
         engine.add_player(player_name)
