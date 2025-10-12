@@ -138,3 +138,112 @@ class CustomFirstPlayStrategy(BaseStrategy):
             return max(single_cards, key=lambda x: x.rank_value)
         
         return self.random_select_play(playable_combinations)
+
+
+class CheckPlayedCardsStatsFirstPlayStrategy(BaseStrategy):
+
+    name = "检查已出牌统计"
+    
+    def _inner_select(
+        self, 
+        game_state: GameState, 
+        player: Player,
+        playable_combinations: List[CardCombination]
+    ) -> Optional[CardCombination]:
+
+        # 有顺子就先出顺子
+        for combination in playable_combinations:
+            if combination.card_type == CardType.STRAIGHT or combination.card_type == CardType.STRAIGHT_5 or combination.card_type == CardType.STRAIGHT_4:
+                return combination
+
+        # 有对子就先出对子
+        for combination in playable_combinations:
+            if combination.card_type == CardType.PAIR:
+                return combination
+
+        played_cards_stats = game_state.played_cards_stats
+        finish_card_map = {}
+        for rank_value, count in played_cards_stats.items():
+            if count == 4:
+                finish_card_map[rank_value] = True
+        
+        # 优先打已经断门的单牌
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value + 1 in finish_card_map:
+                print(f"下一张牌已经出完了 所以这张是安全牌: {combination}")
+                return combination
+
+        # 上一张已经断了 抓紧跑 
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value - 1 in finish_card_map:
+                print(f"上一张牌已经出完了 所以这张要尽快出: {combination}")
+                return combination
+
+        # 有单3就先出单3
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value == 3:
+                return combination
+
+        # 有单牌就从大的出
+        single_cards = []
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE:
+                single_cards.append(combination)
+        if single_cards:
+            return max(single_cards, key=lambda x: x.rank_value)
+        
+        return self.random_select_play(playable_combinations)
+
+class BestFirstPlayStrategy(BaseStrategy):
+
+    name = "最佳出牌策略"
+    
+    def _inner_select(
+        self, 
+        game_state: GameState, 
+        player: Player,
+        playable_combinations: List[CardCombination]
+    ) -> Optional[CardCombination]:
+
+        # 有顺子就先出顺子
+        for combination in playable_combinations:
+            if combination.card_type == CardType.STRAIGHT or combination.card_type == CardType.STRAIGHT_5 or combination.card_type == CardType.STRAIGHT_4:
+                return combination
+
+        # 有对子就先出对子
+        for combination in playable_combinations:
+            if combination.card_type == CardType.PAIR:
+                return combination
+
+        played_cards_stats = game_state.played_cards_stats
+        finish_card_map = {}
+        for rank_value, count in played_cards_stats.items():
+            if count == 4:
+                finish_card_map[rank_value] = True
+        
+        # 优先打已经断门的单牌
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value + 1 in finish_card_map:
+                print(f"下一张牌已经出完了 所以这张是安全牌: {combination}")
+                return combination
+
+        # 上一张已经断了 抓紧跑 
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value - 1 in finish_card_map:
+                print(f"上一张牌已经出完了 所以这张要尽快出: {combination}")
+                return combination
+
+        # 有单3就先出单3
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE and combination.rank_value == 3:
+                return combination
+
+        # 有单牌就从大的出
+        single_cards = []
+        for combination in playable_combinations:
+            if combination.card_type == CardType.SINGLE:
+                single_cards.append(combination)
+        if single_cards:
+            return max(single_cards, key=lambda x: x.rank_value)
+        
+        return self.random_select_play(playable_combinations)

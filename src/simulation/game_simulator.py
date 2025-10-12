@@ -83,8 +83,8 @@ def _run_single_game_worker(args):
     engine = GameEngine()
     
     # 添加玩家
-    first_play_strategy_list = [RandomFirstPlay(), SmallFirstPlay(), MoreCardFirstPlayStrategy(), BiggestCardFirstPlayStrategy(), CustomFirstPlayStrategy()]
-    follow_play_strategy_list = [RandomFollow(), Always2Follow(), BombFollow()]
+    first_play_strategy_list = [CheckPlayedCardsStatsFirstPlayStrategy(), BestFirstPlayStrategy(), CustomFirstPlayStrategy()]
+    follow_play_strategy_list = [Always2Follow(), BombFollow()]
     players = []
     for i in range(num_players):
         player = engine.add_player(f"P_{i + 1}")

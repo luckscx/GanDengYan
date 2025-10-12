@@ -9,7 +9,7 @@ from enum import Enum
 from typing import List, Optional, Dict, Any
 import random
 
-from .card import Card, create_standard_deck, CardType
+from .card import Card, create_standard_deck, CardType, Rank
 from .card_analyzer import CardAnalyzer, CardCombination
 
 
@@ -107,7 +107,8 @@ class GameState:
     """游戏状态类"""
     players: List[Player] = field(default_factory=list)
     deck: List[Card] = field(default_factory=list)
-    discard_pile: List[Card] = field(default_factory=list)
+    discard_pile: List[Card] = field(default_factory=list)  # 保留原始牌列表用于历史记录
+    played_cards_stats: Dict[int, int] = field(default_factory=dict)  # 按点数统计已出牌
     current_player_index: int = 0
     last_play: Optional[CardCombination] = None
     phase: GamePhase = GamePhase.WAITING
@@ -197,6 +198,12 @@ class GameState:
         # 执行出牌
         player.remove_cards(cards)
         self.discard_pile.extend(cards)
+        
+        # 更新已出牌统计
+        for card in cards:
+            rank_value = card.rank.rank_value
+            self.played_cards_stats[rank_value] = self.played_cards_stats.get(rank_value, 0) + 1
+        
         self.last_play = combination
         
         # 记录历史
@@ -342,3 +349,4 @@ class GameState:
             if player.player_id == player_id:
                 return player
         return None
+    
